@@ -82,7 +82,7 @@ async function loadSchedule() {
 		schedule = data.matches;
 		els.scheduleNote.textContent = schedule.length
 			? `${schedule.filter(match => match.level === "Quals").length} qualification matches from ${data.source}. Teams fill in automatically.`
-			: "No schedule is published for this event yet. Type the team number yourself.";
+			: "No schedule available right now (none published yet, or FTCScout isn't responding). Type the team number yourself.";
 	} catch (error) {
 		if (thisLoad !== loadCount) return;
 		schedule = [];

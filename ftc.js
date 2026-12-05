@@ -5,6 +5,8 @@
 // Responses are trimmed to what the FTC pages use and cached briefly
 // (FTCScout itself caches for 2 minutes), so pages stay fast and we stay polite.
 
+import { offlineEventsFor, offlineRaw } from "./ftc-offline-events.js";
+
 const FTCSCOUT = "https://api.ftcscout.org/rest/v1";
 
 // Event types that aren't official competition results.
@@ -131,22 +133,62 @@ function awardLabel(award) {
 export function registerFtcRoutes(app, { cachedFetcher, mapLimit }) {
 	// Returns null for 404 (e.g. a team with no stats this season) instead of throwing.
 	// Retries once on a dropped connection or 5xx, which FTCScout occasionally returns.
-	const ftcscout = cachedFetcher(2 * 60 * 1000, async path => {
+	/* After FTCScout fails to answer (timeout / 5xx / no connection), every request fails at once for a minute, so
+	   pages don't each wait for the timeout while it's down. */
+	let ftcscoutDownUntil = 0;
+	const loadFtcscout = async (path, options = {}) => {
+		if (Date.now() < ftcscoutDownUntil) throw new Error("FTCScout isn't responding");
+		try {
+			const data = await fetchFtcscout(path, options);
+			ftcscoutDownUntil = 0;
+			return data;
+		} catch (error) {
+			if (!/request failed: [1-4]/.test(error.message)) ftcscoutDownUntil = Date.now() + 60 * 1000;
+			throw error;
+		}
+	};
+
+	const fetchFtcscout = async (path, { timeout = 8000, attempts = 2 } = {}) => {
 		for (let attempt = 1; ; attempt++) {
 			try {
 				const response = await fetch(`${FTCSCOUT}${path}`, {
 					headers: { Accept: "application/json" },
-					signal: AbortSignal.timeout(15000)
+					signal: AbortSignal.timeout(timeout)
 				});
 				if (response.status === 404) return null;
 				if (response.ok) return response.json();
-				if (response.status < 500 || attempt >= 2) throw new Error(`FTCScout request failed: ${response.status}`);
+				if (response.status < 500 || attempt >= attempts) throw new Error(`FTCScout request failed: ${response.status}`);
 			} catch (error) {
-				if (attempt >= 2 || /request failed: [1-4]/.test(error.message)) throw error;
+				if (attempt >= attempts || /request failed: [1-4]/.test(error.message)) throw error;
 			}
 			await new Promise(resolve => setTimeout(resolve, 500));
 		}
-	});
+	};
+	const liveFtcscout = cachedFetcher(2 * 60 * 1000, path => loadFtcscout(path));
+
+	/* For an event with a built-in schedule (ftc-offline-events.js), use it whenever FTCScout is down or has
+	   nothing yet; anything FTCScout does return wins. */
+	const ftcscout = async path => {
+		const match = path.match(/^\/events\/(\d{4})\/([A-Za-z0-9]+)(?:\/(teams|matches))?$/);
+		const builtIn = match ? offlineRaw(match[1], match[2], match[3]) : undefined;
+		if (builtIn === undefined) return liveFtcscout(path);
+
+		try {
+			const live = await liveFtcscout(path);
+			return live === null || (Array.isArray(live) && !live.length) ? builtIn : live;
+		} catch {
+			return builtIn;
+		}
+	};
+	ftcscout.invalidate = liveFtcscout.invalidate;
+
+	/* The event lists are saved to disk (and served stale for up to a week), so scouting can still
+	   pick an event when FTCScout is down or after the server restarts. */
+	const eventSearch = cachedFetcher(10 * 60 * 1000, path => loadFtcscout(path, { timeout: 6000, attempts: 1 }), { name: "ftc-events" });
+
+	/* Other places that know which events we use (a linked sheet, saved reports) when FTCScout can't tell us. */
+	const eventFallbacks = [];
+	const addEventFallback = fn => eventFallbacks.push(fn);
 
 	const validSeason = season => /^\d{4}$/.test(season);
 	const validCode = code => /^[A-Za-z0-9]{2,20}$/.test(code);
@@ -205,9 +247,23 @@ export function registerFtcRoutes(app, { cachedFetcher, mapLimit }) {
 		}
 
 		try {
-			const events = await ftcscout(`/events/search/${season}?region=${region}&limit=200`);
-			res.json((events ?? []).map(eventSummary).sort((a, b) => String(a.start).localeCompare(String(b.start))));
+			const events = (await eventSearch(`/events/search/${season}?region=${region}&limit=200`) ?? []).map(eventSummary);
+			if (region === "CAON") {
+				for (const built of offlineEventsFor(season)) {
+					if (!events.some(event => event.code === built.code)) events.push(eventSummary(offlineRaw(season, built.code)));
+				}
+			}
+			res.json(events.sort((a, b) => String(a.start).localeCompare(String(b.start))));
 		} catch (error) {
+			/* FTCScout is down: offer the events we already know about, so scouting can carry on. */
+			const known = new Map();
+			if (region === "CAON") for (const built of offlineEventsFor(season)) known.set(built.code, eventSummary(offlineRaw(season, built.code)));
+			for (const fn of eventFallbacks) {
+				for (const code of fn(req, season)) {
+					if (validCode(code) && !known.has(code)) known.set(code, { code, name: code, type: null, official: true, start: null, end: null, city: null, state: null, country: null, remote: false, liveStreamURL: null, livestreamsByDay: [], fallback: true });
+				}
+			}
+			if (known.size) return res.json([...known.values()].sort((a, b) => a.code.localeCompare(b.code)));
 			res.status(502).json({ error: `Couldn't load FTC events: ${error.message}` });
 		}
 	});
@@ -305,5 +361,5 @@ export function registerFtcRoutes(app, { cachedFetcher, mapLimit }) {
 		}
 	});
 
-	return { ftcscout, teamInfo, eventInfo, eventStats, matchSummary, eventSummary, validSeason, validCode };
+	return { ftcscout, teamInfo, eventInfo, eventStats, matchSummary, eventSummary, validSeason, validCode, addEventFallback };
 }

@@ -34,7 +34,7 @@ const sameKey = (given, expected) => {
 };
 
 export function registerFtcScouting(app, ftc) {
-	const { ftcscout, teamInfo, eventInfo, eventStats, matchSummary, validSeason, validCode, cachedFetcher, mapLimit, sheets } = ftc;
+	const { ftcscout, teamInfo, eventInfo, eventStats, matchSummary, validSeason, validCode, cachedFetcher, mapLimit, sheets, addEventFallback } = ftc;
 	const sources = createFtcSources({ cachedFetcher });
 	const ftcSheets = sheets ? createFtcSheets({ sheets }) : null;
 
@@ -44,6 +44,12 @@ export function registerFtcScouting(app, ftc) {
 	} catch (error) {
 		console.error("FTC scouting database unavailable (the rest of the site still works):", error.message);
 	}
+
+	/* If FTCScout can't list events, still offer the ones with a linked sheet or saved reports. */
+	addEventFallback?.((req, season) => {
+		const linked = Object.entries(process.env).filter(([key, value]) => value?.trim() && key.startsWith(`FTC_SHEET_${season}_`)).map(([key]) => key.slice(`FTC_SHEET_${season}_`.length).toUpperCase());
+		return [...linked, ...(store && req.team ? store.knownEvents(String(req.team.number), season) : [])];
+	});
 
 	/* Whose reports: the logged-in team's number (every page here is behind the team login). */
 	const ownerOf = req => String(req.team?.number ?? "");
@@ -77,7 +83,7 @@ export function registerFtcScouting(app, ftc) {
 		try {
 			const matches = await ftcscout(`/events/${season}/${code}/matches`).catch(() => null);
 			if (matches?.length) {
-				return res.json({ source: "FTCScout", matches: matches.map(matchSummary).sort((a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1] || a.order[2] - b.order[2]) });
+				return res.json({ source: matches[0].builtIn ? "the built-in schedule (FTCScout has none yet)" : "FTCScout", matches: matches.map(matchSummary).sort((a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1] || a.order[2] - b.order[2]) });
 			}
 
 			if (firstConfigured()) {

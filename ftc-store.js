@@ -121,6 +121,7 @@ export function openFtcStore(file) {
 		addPractice: db.prepare("INSERT INTO practice_runs (submission_id, owner, season, event, run_date, drivers, driver, operator, auto_points, tele_points, total_points, notes, scout, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
 		practiceBySubmission: db.prepare("SELECT id FROM practice_runs WHERE owner = ? AND submission_id = ?"),
 		practice: db.prepare("SELECT * FROM practice_runs WHERE owner = ? AND season = ? ORDER BY run_date, id"),
+		knownEvents: db.prepare("SELECT event FROM match_reports WHERE owner = ? AND season = ? UNION SELECT event FROM pit_reports WHERE owner = ? AND season = ? UNION SELECT event FROM practice_runs WHERE owner = ? AND season = ? AND event != ''"),
 		practiceEvent: db.prepare("SELECT * FROM practice_runs WHERE owner = ? AND season = ? AND event IN (?, '') ORDER BY run_date, id"),
 		deletePractice: db.prepare("DELETE FROM practice_runs WHERE owner = ? AND id = ?"),
 		counts: db.prepare("SELECT (SELECT COUNT(*) FROM match_reports WHERE owner = ? AND season = ? AND event = ?) AS matches, (SELECT COUNT(*) FROM pit_reports WHERE owner = ? AND season = ? AND event = ?) AS pits")
@@ -168,6 +169,9 @@ const openMatch = row => row && { ...row, flagged: Boolean(row.flagged), noShow:
 			const saved = statements.addPractice.run(run.submissionId ?? null, owner, run.season, run.event ?? "", run.date, [run.driver, run.operator].filter(Boolean).join(" / "), run.driver, run.operator, run.autoPoints ?? null, run.telePoints ?? null, run.totalPoints, run.notes ?? "", run.scout, Date.now());
 			return { id: Number(saved.lastInsertRowid), repeat: false };
 		},
+
+		/* Event codes this team has saved anything for in a season. */
+		knownEvents: (owner, season) => statements.knownEvents.all(owner, season, owner, season, owner, season).map(row => row.event),
 
 		/* A season's runs, or (with an event) that event's plus any logged before events were asked. */
 		practiceRuns: (owner, season, event = null) => (event ? statements.practiceEvent.all(owner, season, event) : statements.practice.all(owner, season)).map(openPractice),

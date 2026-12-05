@@ -65,9 +65,10 @@ function ftcFillSeasons(select, fallback = FTC_DEFAULT_SEASON) {
 
 /* Ontario events for a season, cached per page load. */
 const ftcEventCache = new Map();
+const ftcEventsFailed = new Set();   // seasons whose list couldn't be loaded (FTCScout down), as opposed to empty
 function ftcEvents(season) {
 	if (!ftcEventCache.has(season)) {
-		ftcEventCache.set(season, ftcFetch(`/api/ftc/events/${season}?region=${FTC_REGION}`).catch(() => []));
+		ftcEventCache.set(season, ftcFetch(`/api/ftc/events/${season}?region=${FTC_REGION}`).catch(() => { ftcEventsFailed.add(season); return []; }));
 	}
 	return ftcEventCache.get(season);
 }
@@ -93,7 +94,9 @@ async function ftcFillEvents(select, season, { includeSeason = false, keep = nul
 		options.push(`<option value="${ftcEscape(keep)}" data-temporary="true">${ftcEscape(keepName || keep)}</option>`);
 	}
 
-	select.innerHTML = options.join("") || `<option value="">No Ontario events published for this season</option>`;
+	select.innerHTML = options.join("") || (ftcEventsFailed.has(season)
+		? `<option value="">Couldn't load events (FTCScout may be down). Type an event code instead.</option>`
+		: `<option value="">No Ontario events published for this season</option>`);
 
 	if (keep && [...select.options].some(option => option.value === keep)) select.value = keep;
 	return events;

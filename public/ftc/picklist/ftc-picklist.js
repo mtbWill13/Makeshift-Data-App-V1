@@ -267,7 +267,7 @@ function applyVoteStats() {
 	for (const team of teams) team.stats.votes = window.PicklistVoting?.score(team.number) ?? null;
 }
 
-window.picklistBoard = () => `ftc-${seasonSelect.value}-${eventKey.value}`;
+window.picklistBoard = () => /^[A-Za-z0-9]{2,20}$/.test(eventKey.value) ? `ftc-${seasonSelect.value}-${eventKey.value}` : null;
 window.picklistVotesChanged = () => {
 	if (!teams.length) return;
 	applyVoteStats();
