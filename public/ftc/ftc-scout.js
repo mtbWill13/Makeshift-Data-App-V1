@@ -157,7 +157,14 @@ const FtcScout = (() => {
 		update();
 	}
 
+	/* The form is redrawn into the same container after every report, so the handlers go on only once:
+	   adding them again each time made every tap count one more than the last (+1, +2, +3 ...). */
+	const bound = new WeakSet();
+
 	function bind(container) {
+		if (bound.has(container)) { showConditional(container); return; }
+		bound.add(container);
+
 		container.addEventListener("click", event => {
 			const button = event.target.closest(".count-button");
 			if (!button) return;
