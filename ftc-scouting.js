@@ -124,13 +124,31 @@ export function registerFtcScouting(app, ftc) {
 
 	/* ----- the event's Google Sheet ----- */
 
-	/* A saved report also goes into the event's sheet, if one is linked. Never holds up the report:
-	   it is already safe in the database, and "sync" can rewrite the sheet from it. */
-	function mirrorToSheet(req, kind, report) {
+	/* A saved report also goes into the event's sheet, if one is linked. The report is already safe in the
+	   database, so a sheet problem never fails the save: it is reported back ("failed") so the form can say so,
+	   and "Sync the sheet now" can rewrite the sheet from the database. The first write to a sheet each time the
+	   server starts also makes sure its tabs and headings are there and current. */
+	const preparedSheets = new Set();
+	const withTimeout = (promise, ms) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error("Google Sheets took too long to answer")), ms))]);
+
+	async function mirrorToSheet(req, kind, report) {
 		/* The sheet links come from .env, so they belong to the original team (the legacy account). */
 		const id = ftcSheets && req.team?.legacy && sheetIdFor(report.season, report.event);
-		if (!id) return;
-		ftcSheets.appendReport(id, kind, { ...report, createdAt: Date.now() }).catch(error => console.warn(`FTC sheet (${report.event}): couldn't add the report: ${error.message}`));
+		if (!id) return { sheet: "none" };
+
+		try {
+			await withTimeout((async () => {
+				if (!preparedSheets.has(id)) {
+					await ftcSheets.prepare(id);
+					preparedSheets.add(id);
+				}
+				await ftcSheets.appendReport(id, kind, { ...report, createdAt: Date.now() });
+			})(), 12000);
+			return { sheet: "ok" };
+		} catch (error) {
+			console.warn(`FTC sheet (${report.event}): couldn't add the ${kind} report: ${error.message}`);
+			return { sheet: "failed", sheetError: error.message };
+		}
 	}
 
 	app.get("/api/ftc/sheet/:season/:event", checkEvent, (req, res) => {
@@ -202,7 +220,7 @@ export function registerFtcScouting(app, ftc) {
 		return report;
 	}
 
-	app.post("/api/ftc/scouting/match", needStore, (req, res) => {
+	app.post("/api/ftc/scouting/match", needStore, async (req, res) => {
 		try {
 			const report = readReport("match", req.body);
 			const already = store.hasMatchSubmission(ownerOf(req), report.submissionId);
@@ -216,8 +234,8 @@ export function registerFtcScouting(app, ftc) {
 			}
 
 			const saved = store.addMatch(ownerOf(req), report);
-			if (!saved.repeat) mirrorToSheet(req, "match", report);
-			res.status(saved.repeat ? 200 : 201).json({ ok: true, id: saved.id, repeat: saved.repeat });
+			const sheet = saved.repeat ? {} : await mirrorToSheet(req, "match", report);
+			res.status(saved.repeat ? 200 : 201).json({ ok: true, id: saved.id, repeat: saved.repeat, ...sheet });
 		} catch (error) {
 			res.status(400).json({ error: error.message });
 		}
@@ -327,7 +345,7 @@ export function registerFtcScouting(app, ftc) {
 		res.send([PRACTICE_HEADINGS, ...rows].map(row => row.map(csvCell).join(",")).join("\n"));
 	});
 
-	app.post("/api/ftc/scouting/pit", needStore, (req, res) => {
+	app.post("/api/ftc/scouting/pit", needStore, async (req, res) => {
 		try {
 			const report = readReport("pit", req.body);
 			const already = store.hasPitSubmission(ownerOf(req), report.submissionId);
@@ -341,8 +359,8 @@ export function registerFtcScouting(app, ftc) {
 			}
 
 			const saved = store.addPit(ownerOf(req), report);
-			if (!saved.repeat) mirrorToSheet(req, "pit", report);
-			res.status(saved.repeat ? 200 : 201).json({ ok: true, id: saved.id, repeat: saved.repeat });
+			const sheet = saved.repeat ? {} : await mirrorToSheet(req, "pit", report);
+			res.status(saved.repeat ? 200 : 201).json({ ok: true, id: saved.id, repeat: saved.repeat, ...sheet });
 		} catch (error) {
 			res.status(400).json({ error: error.message });
 		}

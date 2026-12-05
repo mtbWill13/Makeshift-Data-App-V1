@@ -226,6 +226,7 @@ els.form.addEventListener("submit", async event => {
 		if (result.cancelled) {
 			FtcScout.toast("warn", "Not submitted", `${result.message} Check the match and team number.`);
 		} else {
+			if (result.sheet === "failed") FtcScout.toast("warn", "Saved, but not on the Google Sheet", `The sheet said: ${result.sheetError}. The report is safe on the site; press "Sync the sheet now" on the event overview to copy it over.`);
 			FtcScout.toast(result.queued ? "warn" : "success", result.queued ? "Saved on this phone (offline)" : "Submitted!", `Team ${team}, match ${matchNumber} ${result.queued ? "will upload when you're back online." : "is saved."}`);
 			advance();
 			resetForm();

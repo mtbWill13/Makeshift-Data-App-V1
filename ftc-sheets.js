@@ -48,8 +48,8 @@ const columnLetter = index => {
 };
 
 export function createFtcSheets({ sheets }) {
-	/* Makes any missing tab, then writes the heading rows. Safe to run again. */
-	async function setup(spreadsheetId, event) {
+	/* Makes any missing tab, then writes the heading rows (so they follow the current questions). Safe to run again. */
+	async function prepare(spreadsheetId) {
 		const meta = await sheets.spreadsheets.get({ spreadsheetId, fields: "sheets.properties(title,sheetId)" });
 		const have = new Set(meta.data.sheets.map(sheet => sheet.properties.title));
 		const wanted = Object.values(TAB).filter(title => !have.has(title));
@@ -66,6 +66,12 @@ export function createFtcSheets({ sheets }) {
 		}
 
 		await sheets.spreadsheets.values.update({ spreadsheetId, range: `'${TAB.practice}'!A1`, valueInputOption: "RAW", requestBody: { values: [PRACTICE_HEADINGS] } });
+
+	}
+
+	/* prepare(), plus the About tab. */
+	async function setup(spreadsheetId, event) {
+		await prepare(spreadsheetId);
 
 		await sheets.spreadsheets.values.update({
 			spreadsheetId, range: `'${TAB.about}'!A1`, valueInputOption: "RAW",
@@ -151,5 +157,5 @@ export function createFtcSheets({ sheets }) {
 		return { matches: matchReports.length, pits: pitReports.length, teams: teams.length, scheduled: schedule.length };
 	}
 
-	return { setup, appendReport, syncPractice, syncAll };
+	return { setup, prepare, appendReport, syncPractice, syncAll };
 }
