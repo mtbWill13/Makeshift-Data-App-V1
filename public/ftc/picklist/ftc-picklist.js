@@ -189,8 +189,6 @@ function buildStats() {
 	addStat("pieces", { ...scouting, label: "Scored", title: "Pollen and nectar scored per match" });
 	addStat("autoPieces", { ...scouting, label: "Auto scored", title: "Pollen and nectar scored in auto per match" });
 	addStat("telePieces", { ...scouting, label: "Teleop scored", title: "Pollen and nectar scored in teleop per match" });
-	addStat("pollenAcc", { ...scouting, label: "Pollen acc.", title: "Teleop pollen scored / (scored + missed)", percent: true });
-	addStat("nectarAcc", { ...scouting, label: "Nectar acc.", title: "Teleop nectar scored / (scored + missed)", percent: true });
 	addStat("noShowRate", { ...scouting, label: "No show %", percent: true, lower: true });
 
 	for (const field of fieldsOf("match")) {
@@ -221,12 +219,6 @@ function scoutingStats(reports) {
 	const mean = values => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 	const per = measure => played.length ? mean(played.map(measure)) : null;
 
-	const accuracy = (scoredIds, missedIds) => {
-		const hit = played.reduce((total, report) => total + count(report, scoredIds), 0);
-		const missed = played.reduce((total, report) => total + count(report, missedIds), 0);
-		return hit + missed ? hit / (hit + missed) * 100 : null;
-	};
-
 	const result = {
 		reports: reports.length,
 		noShowRate: reports.length ? (reports.length - played.length) / reports.length * 100 : null,
@@ -234,9 +226,7 @@ function scoutingStats(reports) {
 		tips: per(report => count(report, ranking.tipFields)),
 		pieces: per(report => count(report, scored)),
 		autoPieces: per(report => count(report, scored.filter(id => id.startsWith("auto")))),
-		telePieces: per(report => count(report, scored.filter(id => id.startsWith("tele")))),
-		pollenAcc: accuracy(["telePollenHiveScored", "telePollenFlowerScored", "telePollenGardenScored"], ["telePollenHiveMissed", "telePollenFlowerMissed", "telePollenGardenMissed"]),
-		nectarAcc: accuracy(["teleNectarFlowerScored", "teleNectarHiveScored", "teleNectarGardenScored"], ["teleNectarFlowerMissed", "teleNectarHiveMissed", "teleNectarGardenMissed"])
+		telePieces: per(report => count(report, scored.filter(id => id.startsWith("tele"))))
 	};
 
 	for (const field of fields) {

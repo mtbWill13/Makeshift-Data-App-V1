@@ -14,7 +14,7 @@
 //   text / longtext   typed answers.
 // `showIf: { field, value }` only shows a question once another one has that answer.
 //
-// `groups` pair "scored" and "missed" counts so the stats can show accuracy.
+// `groups` list the "scored" counts that are averaged per match.
 // `points` says how many points each "scored" count is worth. It is empty on purpose:
 // fill it in from the game manual (field id -> points) and the pages start showing
 // scouted points per match and a scouted-points prediction. Until then nothing is guessed.
@@ -47,35 +47,17 @@ export const FTC_GAME = {
 					},
 					{ id: "autoTips", label: "Hive tips it caused in auto", type: "count", max: 10, wide: true },
 					{ id: "autoPollenHiveScored", label: "Pollen scored in the hive", type: "count", max: 99 },
-					{ id: "autoPollenHiveMissed", label: "Pollen missed (hive)", type: "count", max: 99 },
-					{ id: "autoNectarHiveScored", label: "Nectar scored in the hive", type: "count", max: 99 },
-					{ id: "autoNectarHiveMissed", label: "Nectar missed (hive)", type: "count", max: 99 }
+					{ id: "autoNectarHiveScored", label: "Nectar scored in the hive", type: "count", max: 99 }
 				]
 			},
 			{
 				id: "tele",
-				title: "Teleop: pollen",
-				help: "Teleop is 2 minutes. Pollen can go in the hive, a flower or the garden. Flowers only score in the last 60 seconds, 2 pts per element for the alliance that owns the flower. A garden element is 1 pt.",
+				title: "Teleop: scoring",
+				help: "Teleop is 2 minutes. Count the pollen and nectar this robot launches into the hive, and each hive tip it causes (20 pts each; the alliance earns a ranking point at 4 tips and another at 7).",
 				fields: [
 					{ id: "telePollenHiveScored", label: "Pollen scored in the hive", type: "count", max: 99 },
-					{ id: "telePollenHiveMissed", label: "Pollen missed (hive)", type: "count", max: 99 },
-					{ id: "telePollenFlowerScored", label: "Pollen scored in a flower", type: "count", max: 99 },
-					{ id: "telePollenFlowerMissed", label: "Pollen missed (flower)", type: "count", max: 99 },
-					{ id: "telePollenGardenScored", label: "Pollen scored in the garden", type: "count", max: 99 },
-					{ id: "telePollenGardenMissed", label: "Pollen missed (garden)", type: "count", max: 99 }
-				]
-			},
-			{
-				id: "teleNectar",
-				title: "Teleop: nectar",
-				help: "Each alliance has its own nectar colour, and a robot may not control the other alliance's nectar. Nectar can only be entered into a flower in the last 60 seconds. The alliance with the top-most nectar owns the flower; the bottom-most nectar earns 5 pts.",
-				fields: [
-					{ id: "teleNectarFlowerScored", label: "Nectar scored in a flower", type: "count", max: 99 },
-					{ id: "teleNectarFlowerMissed", label: "Nectar missed (flower)", type: "count", max: 99 },
 					{ id: "teleNectarHiveScored", label: "Nectar scored in the hive", type: "count", max: 99 },
-					{ id: "teleNectarHiveMissed", label: "Nectar missed (hive)", type: "count", max: 99 },
-					{ id: "teleNectarGardenScored", label: "Nectar scored in the garden", type: "count", max: 99 },
-					{ id: "teleNectarGardenMissed", label: "Nectar missed (garden)", type: "count", max: 99 }
+					{ id: "teleTips", label: "Hive tips it caused in teleop", type: "count", max: 15, wide: true }
 				]
 			},
 			{
@@ -83,7 +65,6 @@ export const FTC_GAME = {
 				title: "Teleop: robot",
 				help: "Parking (5 pts) means ending the match at least partly in the loading zone. Each hive tip is 20 pts, and the alliance earns a ranking point at 4 tips and another at 7. Only pollen may be removed from a flower, and only from the bottom.",
 				fields: [
-					{ id: "teleTips", label: "Hive tips it caused in teleop", type: "count", max: 15, wide: true },
 					{ id: "teleParks", label: "Parks at the end of teleop", type: "yesno" },
 					{ id: "removesPollen", label: "Removed pollen from the bottom of a flower", type: "yesno" },
 					{ id: "clearsGarden", label: "Cleared elements out of a garden", type: "yesno" },
@@ -96,8 +77,6 @@ export const FTC_GAME = {
 						]
 					},
 					{ id: "blocker", label: "Played blocker", type: "yesno", hint: "blocking or pinning opponents" },
-					{ id: "minorFouls", label: "Minor fouls (5 pts to the other side)", type: "count", max: 20 },
-					{ id: "majorFouls", label: "Major fouls (20 pts to the other side)", type: "count", max: 20 },
 					{ id: "breakdown", label: "Breakdown", type: "yesno" },
 					{ id: "breakdownNote", label: "What broke?", type: "text", max: 120, showIf: { field: "breakdown", value: "yes" } },
 					{ id: "driver", label: "Driver skill", type: "scale", hint: "1 = poor, 5 = excellent" }
@@ -112,22 +91,19 @@ export const FTC_GAME = {
 			}
 		],
 
-		/* Accuracy = scored / (scored + missed). */
+		/* Pieces scored in the hive, for the per-match averages. */
 		groups: [
-			{ id: "autoPollen", label: "Auto pollen", scored: ["autoPollenHiveScored"], missed: ["autoPollenHiveMissed"] },
-			{ id: "autoNectar", label: "Auto nectar", scored: ["autoNectarHiveScored"], missed: ["autoNectarHiveMissed"] },
-			{ id: "telePollen", label: "Teleop pollen", scored: ["telePollenHiveScored", "telePollenFlowerScored", "telePollenGardenScored"], missed: ["telePollenHiveMissed", "telePollenFlowerMissed", "telePollenGardenMissed"] },
-			{ id: "teleNectar", label: "Teleop nectar", scored: ["teleNectarFlowerScored", "teleNectarHiveScored", "teleNectarGardenScored"], missed: ["teleNectarFlowerMissed", "teleNectarHiveMissed", "teleNectarGardenMissed"] }
+			{ id: "autoPollen", label: "Auto pollen", scored: ["autoPollenHiveScored"], missed: [] },
+			{ id: "autoNectar", label: "Auto nectar", scored: ["autoNectarHiveScored"], missed: [] },
+			{ id: "telePollen", label: "Teleop pollen", scored: ["telePollenHiveScored"], missed: [] },
+			{ id: "teleNectar", label: "Teleop nectar", scored: ["teleNectarHiveScored"], missed: [] }
 		],
 
 		/* Points per count (or per "Yes"), from Table 10-2. Elements launched into the hive earn
-		   nothing on their own: the hive pays for tips. Flower points assume the alliance owns the
-		   flower, so this is an upper estimate of what one robot contributes. */
+		   nothing on their own: the hive pays for tips. */
 		points: {
 			autoLeave: 3, autoPark: 5, teleParks: 5,
-			autoTips: 20, teleTips: 20,
-			telePollenFlowerScored: 2, teleNectarFlowerScored: 2,
-			telePollenGardenScored: 1, teleNectarGardenScored: 1
+			autoTips: 20, teleTips: 20
 		},
 
 		/* Ranking points (non-Championship events): SWARM is an alliance's LEAVE + PARK points,

@@ -45,8 +45,8 @@ const FtcTeamScouting = (() => {
 			driver: s?.stats?.driver?.avg ?? null,
 			autoPieces: s?.autoPiecesPerMatch ?? null,
 			telePieces: s?.telePiecesPerMatch ?? null,
-			pollenAccuracy: s?.groups?.telePollen?.accuracy ?? null,
-			nectarAccuracy: s?.groups?.teleNectar?.accuracy ?? null,
+			pollenPerMatch: s?.groups?.telePollen?.scoredPerMatch ?? null,
+			nectarPerMatch: s?.groups?.teleNectar?.scoredPerMatch ?? null,
 			points: s?.pointsPerMatch ?? null,
 			tips: s?.tipsPerMatch ?? null,
 			swarm: s?.swarmPerMatch ?? null,
@@ -102,7 +102,7 @@ const FtcTeamScouting = (() => {
 			card("Reports", p.reports, mine?.summary?.noShows ? plural(mine.summary.noShows, "no-show") : ""),
 			card("Hive tips", num(p.tips), `${num(p.swarm)} leave + park pts`),
 			card("Auto scored", num(p.autoPieces), `leaves ${pct(p.leave)} · parks ${pct(p.autoPark)}`),
-			card("Teleop scored", num(p.telePieces), `pollen ${pct(p.pollenAccuracy)} · nectar ${pct(p.nectarAccuracy)} accurate`),
+			card("Teleop scored", num(p.telePieces), `pollen ${num(p.pollenPerMatch)} · nectar ${num(p.nectarPerMatch)} per match`),
 			card("Parks at the end", pct(p.endPark)),
 			card("Breakdowns", pct(p.breakdown), p.driver ? `driver ${num(p.driver)} / 5` : "")
 		].join("");
@@ -135,7 +135,6 @@ const FtcTeamScouting = (() => {
             ${line("End", report.data.teleParks === "yes" ? "parks" : "")}
             ${line("Blocker", report.data.blocker === "yes" ? "yes" : "")}
             ${line("Breakdown", report.data.breakdown === "yes" ? (report.data.breakdownNote || "yes") : "")}
-            ${line("Fouls", (report.data.minorFouls ?? 0) + (report.data.majorFouls ?? 0))}
             ${line("Driver", report.data.driver && `${report.data.driver} / 5`)}
           </div>`}
           ${report.data.notes ? `<p>“${ftcEscape(report.data.notes)}”</p>` : ""}
