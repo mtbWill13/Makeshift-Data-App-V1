@@ -585,3 +585,27 @@ fieldset.field > legend,
 	opacity: 0.35;
 	pointer-events: none;
 }
+
+/* Tapping a button several times quickly must count every tap, never zoom the page: "manipulation" keeps
+   pan and pinch but turns off double-tap zoom (and the tap delay that goes with it). */
+html,
+body,
+button,
+label,
+input,
+select,
+textarea,
+summary,
+.choice,
+.count-controls {
+	touch-action: manipulation;
+}
+
+.count-button,
+.clicker-button,
+.choice,
+.station-grid button {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}

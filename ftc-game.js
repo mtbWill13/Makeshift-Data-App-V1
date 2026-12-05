@@ -34,8 +34,6 @@ export const FTC_GAME = {
 				title: "Autonomous (30 seconds)",
 				help: "LEAVE (3 pts): the robot is no longer touching the perimeter wall. PARK (5 pts): it ends auto at least partly in its loading zone. A hive tip that finishes before teleop starts counts as auto (20 pts each).",
 				fields: [
-					{ id: "autoLeave", label: "Leaves in auto", type: "yesno" },
-					{ id: "autoPark", label: "Parks in auto", type: "yesno" },
 					{
 						id: "autoStart", label: "Where auto starts", type: "choice",
 						hint: "each hive starts tilted: one cell up, one cell down",
@@ -45,6 +43,8 @@ export const FTC_GAME = {
 							{ value: "unsure", label: "Not sure" }
 						]
 					},
+					{ id: "autoLeave", label: "Leaves in auto", type: "yesno" },
+					{ id: "autoPark", label: "Parks in auto", type: "yesno" },
 					{ id: "autoTips", label: "Hive tips it caused in auto", type: "count", max: 10, wide: true },
 					{ id: "autoPollenHiveScored", label: "Pollen scored in the hive", type: "count", max: 99 },
 					{ id: "autoNectarHiveScored", label: "Nectar scored in the hive", type: "count", max: 99 }
